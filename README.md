@@ -1,3 +1,5 @@
+> Local experiment note: this checkout contains an ongoing NavDP safety-paper experiment. For the maintained project state, read [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md) first.
+
 <p align="center">
 <h1 align="center"><strong>NavDP: Learning Sim-to-Real Navigation Diffusion Policy with Privileged Information Guidance</strong></h1>
   <p align="center">

@@ -34,7 +34,7 @@ import open3d as o3d
 from scipy.spatial.transform import Rotation as R
 from pxr import Usd, Sdf
 from omni.isaac.lab.envs import ManagerBasedRLEnv
-from omni.isaac.lab.managers import SceneEntityCfg
+# from omni.isaac.lab_tasks.utils.wrappers.rsl_rl import RslRlVecEnvWrapper
 from omni.isaac.lab.sensors.camera.utils import create_pointcloud_from_rgbd
 from omni.isaac.lab_tasks.utils.wrappers.rsl_rl import RslRlVecEnvWrapper
 from wheeled_robots.controllers.differential_controller import DifferentialController
@@ -178,7 +178,7 @@ env_config.events.reset_pose.params = {"init_point_path":init_path,
                                        'robot_visible': False,
                                        'light_enabled': False}
 env = ManagerBasedRLEnv(env_config)
-env = RslRlVecEnvWrapper(env)
+# env = RslRlVecEnvWrapper(env)
 adjust_usd_scale(scale=args_cli.scene_scale)
 _,infos = env.reset()
 # warm-up

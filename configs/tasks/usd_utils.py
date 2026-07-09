@@ -28,18 +28,35 @@ def add_point_light(
         while create_prim(prim_path).IsValid():
             count += 1
             prim_path = f"/World/Lights/point_light_{count}"
-    
+
     light_prim = create_prim(
         prim_path=prim_path,
         prim_type="SphereLight"
     )
-    
+
     point_light = UsdLux.SphereLight(light_prim)
     point_light.CreateIntensityAttr(intensity)
     point_light.CreateColorAttr(Gf.Vec3f(*color))
     point_light.CreateRadiusAttr(radius)
-    
+
     xform_prim = XFormPrim(prim_path)
     xform_prim.set_world_pose(position=position)
-    
+
     return point_light
+
+def add_dome_light(
+    intensity: float = 2000.0,
+    color: tuple = (1.0, 1.0, 1.0),
+    prim_path: str = "/World/Lights/dome_light"
+):
+    """Add dome light for environment-based illumination."""
+    light_prim = create_prim(
+        prim_path=prim_path,
+        prim_type="DomeLight"
+    )
+
+    dome_light = UsdLux.DomeLight(light_prim)
+    dome_light.CreateIntensityAttr(intensity)
+    dome_light.CreateColorAttr(Gf.Vec3f(*color))
+
+    return dome_light

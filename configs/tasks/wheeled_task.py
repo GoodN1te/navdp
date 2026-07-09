@@ -112,10 +112,12 @@ def exploration_reset(env: ManagerBasedEnv,
             hide_entity(f"/World/envs/env_{env_ids[i]}/Robot")
     if light_enabled:
         if reset_counter == 0:
-            for light_idx,pts in enumerate(sample_points[:,0]):
-                pts = pts + np.array([0.0, 0.0, 1.5])
-                add_point_light(torch.as_tensor(pts, dtype=torch.float32, device=robot_asset.data.root_pos_w.device),
-                                prim_path= f"/World/envs/env_{env_ids[0]}/point_light_{light_idx}")
+            # Add dome light for environment illumination
+            add_dome_light(
+                intensity=5000.0,
+                color=(1.0, 1.0, 1.0),
+                prim_path=f"/World/envs/env_{env_ids[0]}/dome_light"
+            )
                 
     random_robot_points = []
     random_init_orientions = []
@@ -158,10 +160,12 @@ def pointnav_reset(env: ManagerBasedEnv,
             hide_entity(f"/World/envs/env_{env_ids[i]}/Robot")
     if light_enabled:
         if reset_counter == 0:
-            for light_idx,pts in enumerate(sample_points[:,0]):
-                pts = pts + np.array([0.0, 0.0, 1.5])
-                add_point_light(torch.as_tensor(pts, dtype=torch.float32, device=robot_asset.data.root_pos_w.device),
-                                prim_path= f"/World/envs/env_{env_ids[0]}/point_light_{light_idx}")
+            # Add dome light for environment illumination
+            add_dome_light(
+                intensity=5000.0,
+                color=(1.0, 1.0, 1.0),
+                prim_path=f"/World/envs/env_{env_ids[0]}/dome_light"
+            )
     
     random_robot_points = []
     random_goal_points = []
@@ -214,10 +218,12 @@ def imagenav_reset(env: ManagerBasedEnv,
             hide_entity(f"/World/envs/env_{env_ids[i]}/Robot")
     if light_enabled:
         if reset_counter == 0:
-            for light_idx,pts in enumerate(sample_points[:,0]):
-                pts = pts + np.array([0.0, 0.0, 1.5])
-                add_point_light(torch.as_tensor(pts, dtype=torch.float32, device=robot_asset.data.root_pos_w.device),
-                                prim_path= f"/World/envs/env_{env_ids[0]}/point_light_{light_idx}")
+            # Add dome light for environment illumination
+            add_dome_light(
+                intensity=5000.0,
+                color=(1.0, 1.0, 1.0),
+                prim_path=f"/World/envs/env_{env_ids[0]}/dome_light"
+            )
     
     random_robot_points = []
     random_goal_points = []
@@ -277,10 +283,12 @@ def pixelnav_reset(env: ManagerBasedEnv,
             hide_entity(f"/World/envs/env_{env_ids[i]}/Robot")
     if light_enabled:
         if reset_counter == 0:
-            for light_idx,pts in enumerate(sample_points[:,0]):
-                pts = pts + np.array([0.0, 0.0, 1.5])
-                add_point_light(torch.as_tensor(pts, dtype=torch.float32, device=robot_asset.data.root_pos_w.device),
-                                prim_path= f"/World/envs/env_{env_ids[0]}/point_light_{light_idx}")
+            # Add dome light for environment illumination
+            add_dome_light(
+                intensity=5000.0,
+                color=(1.0, 1.0, 1.0),
+                prim_path=f"/World/envs/env_{env_ids[0]}/dome_light"
+            )
     
     random_robot_points = []
     random_goal_points = []
@@ -581,8 +589,8 @@ class DingoPointNavCfg(ManagerBasedRLEnvCfg):
     events = PointNavEventCfg()
     rewards = RewardsCfg()
     def __post_init__(self):
-        self.sim.render_interval = 15
-        self.decimation = 15
+        self.sim.render_interval = 20
+        self.decimation = 20
         self.episode_length_s = 120.0
         self.sim.dt = 0.01
         self.sim.disable_contact_processing = True
@@ -596,8 +604,8 @@ class DingoImageNavCfg(ManagerBasedRLEnvCfg):
     events = ImageNavEventCfg()
     rewards = RewardsCfg()
     def __post_init__(self):
-        self.sim.render_interval = 15
-        self.decimation = 15
+        self.sim.render_interval = 20
+        self.decimation = 20
         self.episode_length_s = 120.0
         self.sim.dt = 0.01
         self.sim.disable_contact_processing = True
@@ -611,8 +619,8 @@ class DingoPixelNavCfg(ManagerBasedRLEnvCfg):
     events = PixelNavEventCfg()
     rewards = RewardsCfg()
     def __post_init__(self):
-        self.sim.render_interval = 15
-        self.decimation = 15
+        self.sim.render_interval = 20
+        self.decimation = 20
         self.episode_length_s = 120.0
         self.sim.dt = 0.01
         self.sim.disable_contact_processing = True
@@ -625,8 +633,8 @@ class DingoExplorationCfg(ManagerBasedRLEnvCfg):
     terminations = DingoExploreTerminationsCfg()
     events = ExploreEventCfg()
     def __post_init__(self):
-        self.sim.render_interval = 15
-        self.decimation = 15
+        self.sim.render_interval = 20
+        self.decimation = 20
         self.episode_length_s = 120.0
         self.sim.dt = 0.01
         self.sim.disable_contact_processing = True

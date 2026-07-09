@@ -1,0 +1,390 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+\title{\LARGE \bf
+Training-Free Safety Enhancement for Navigation Diffusion Policies\\
+via Depth-Aware Reranking and Emergency Recovery
+}
+
+\author{Anonymous Authors}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+\pagestyle{empty}
+
+\begin{abstract}
+Navigation diffusion policies can generate diverse local trajectories for
+visually guided robot navigation, but their learned trajectory selection may
+still choose geometrically risky actions in cluttered scenes. This paper studies
+a training-free safety layer for Navigation Diffusion Policy (NavDP) that
+improves closed-loop robustness without retraining the policy. The proposed
+method first projects the current depth observation into a local bird's-eye-view
+(BEV) obstacle representation and reranks candidate trajectories using a
+depth-aware collision risk. To handle near-field frontal obstacles that are not
+reliably avoided by reranking alone, we further introduce a raw-depth emergency
+recovery controller that temporarily executes a short backward-and-turn motion
+when the central depth region indicates an imminent obstacle. The method is
+implemented as a test-time module on top of the original NavDP server and
+requires no additional data or policy updates. In Isaac Sim cluttered-hard
+point-goal navigation with 199 valid episodes, the proposed full method improves
+success rate from 85.93\% to 96.98\% and SPL from 83.65\% to 94.53\% over
+NavDP, while a depth-only reranking variant improves success rate to 89.45\%.
+Failure analysis shows that the method is effective for short-horizon frontal
+collision failures, but remains limited when the target lies behind an obstacle
+and all generated candidates point toward the blocked region.
+\end{abstract}
+
+\section{Introduction}
+
+End-to-end visual navigation policies have recently shown strong potential for
+mapless robot navigation in realistic indoor environments. Navigation Diffusion
+Policy (NavDP) is one such approach: it predicts multiple candidate trajectories
+from RGB-D observations and a navigation goal, and then selects a trajectory for
+execution by a low-level controller~\cite{navdp}. This design gives the policy
+real-time local planning capability, but it also introduces a practical failure
+mode: the selected candidate can be high-scoring under the learned model while
+being unsafe under the current local geometry.
+
+This issue becomes visible in cluttered scenes. In our Isaac Sim evaluation,
+NavDP often succeeds in open cases but can fail near frontal obstacles, narrow
+passages, or object boundaries. Since the policy already produces multiple
+candidate trajectories, a natural question is whether test-time geometric
+information can be used to select safer candidates without retraining the model.
+This is attractive for small-scale research and deployment because it avoids
+collecting new demonstrations, modifying the network, or running expensive
+fine-tuning.
+
+We propose a training-free safety enhancement layer for diffusion-based visual
+navigation. The layer has two components. First, it converts the current depth
+image into local BEV obstacle points and adds a depth-aware risk term when
+reranking NavDP candidate trajectories. Second, when the raw depth image shows a
+near-field obstacle in the central lower field of view, it activates a short
+emergency recovery controller that moves the robot backward while turning toward
+the side with more free space. This gives the base policy a chance to replan
+from a less constrained pose.
+
+The method is deliberately simple: it does not claim to replace global planning
+or to solve long-horizon obstacle avoidance. Instead, it targets a common local
+failure mode in mapless visual navigation: the robot faces a close obstacle, the
+candidate trajectories continue to point forward, and the controller quickly
+collides or becomes stuck. Our experiments show that this limited intervention
+is enough to produce a substantial improvement in cluttered point-goal
+navigation.
+
+The contributions of this paper are:
+\begin{itemize}
+    \item A training-free depth-aware reranking module that penalizes NavDP
+    candidate trajectories close to obstacles observed in the current depth
+    image.
+    \item A raw-depth emergency recovery controller for near-field frontal
+    obstacle cases where reranking alone is insufficient.
+    \item A closed-loop Isaac Sim evaluation on 10 cluttered-hard scenes,
+    showing an improvement from 85.93\% to 96.98\% success rate on 199 valid
+    episodes.
+    \item A failure analysis that clarifies the method's scope: it mitigates
+    local frontal collision failures but does not provide global replanning when
+    the goal is behind an obstacle.
+\end{itemize}
+
+\section{Related Work}
+
+\subsection{Visual Navigation}
+
+Learning-based visual navigation has been studied across point-goal,
+image-goal, and language-conditioned settings. Classical embodied navigation
+benchmarks often use reinforcement learning policies such as DD-PPO for
+point-goal navigation~\cite{ddppo}. More recent visual navigation approaches
+learn goal-conditioned policies from large-scale data, including ViNG, GNM,
+ViNT, and NoMaD~\cite{shah2021ving,shah2022gnm,shah2023vint,sridhar2023nomad}.
+For robotics-oriented navigation in realistic simulation, iPlanner and
+ViPlanner combine visual perception with local planning and controller
+interfaces~\cite{iplanner,viplanner}. Our work differs from these methods in
+that we do not train a new navigation policy; instead, we add a test-time safety
+layer to an existing diffusion policy.
+
+\subsection{Diffusion Policies for Robot Control}
+
+Diffusion models have become a powerful tool for robot behavior generation
+because they can represent multimodal action distributions~\cite{diffusion_policy}.
+NavDP applies this idea to visual navigation by generating multiple candidate
+trajectories for cross-embodiment mapless navigation~\cite{navdp}. However, when
+the final selection is performed by a learned critic or model score, local
+geometric safety may be underemphasized. We exploit the multimodality of the
+diffusion output: rather than generating a new trajectory, we rerank existing
+candidates using depth geometry.
+
+\subsection{Safety Layers and Recovery Behaviors}
+
+Safety filters, control barrier functions, and model-predictive safety layers
+are widely used to enforce constraints around learned policies. In embodied
+navigation, recovery behaviors are often used when a robot is stuck or faces an
+immediate obstacle. Our method follows this pragmatic direction but uses only
+the information already available at test time: candidate trajectories, critic
+scores, depth observations, and the point-goal vector. The resulting module is
+simple to implement and does not require extra supervision.
+
+\section{Method}
+
+\subsection{Problem Setup}
+
+We consider point-goal visual navigation with an RGB-D observation $I_t$, a
+relative goal vector $g_t$, and a differential-drive wheeled robot. At each
+planning step, NavDP returns a set of $K$ candidate local trajectories
+\begin{equation}
+    \mathcal{T}_t = \{\tau_i\}_{i=1}^{K},
+\end{equation}
+where each trajectory $\tau_i = \{p_{i,h}\}_{h=1}^{H}$ consists of $H$ local
+waypoints. The base model also provides a learned score $s_i$ for selecting the
+trajectory. The selected trajectory is then tracked by an MPC controller.
+
+Our goal is to improve safety at test time while keeping the NavDP model fixed.
+The proposed layer changes only the trajectory selection and, in emergency
+cases, temporarily overrides the MPC command with a short recovery action.
+
+\subsection{Depth-to-BEV Obstacle Projection}
+
+Given the depth image $D_t$, we sample valid pixels and back-project them into
+3D using the camera intrinsics. The 3D points are transformed into the robot
+local frame and projected onto the ground plane to obtain local BEV obstacle
+points:
+\begin{equation}
+    \mathcal{O}_t = \{o_j = (x_j, y_j)\}_{j=1}^{M}.
+\end{equation}
+Here $x$ denotes the forward direction and $y$ denotes the lateral direction in
+the robot frame. Points outside a local range or with invalid depth are ignored.
+
+For a candidate trajectory $\tau_i$, we compute a collision risk by measuring
+the nearest BEV obstacle distance for each waypoint:
+\begin{equation}
+    r_{\mathrm{col}}(\tau_i)
+    =
+    \frac{1}{H}
+    \sum_{h=1}^{H}
+    \max\left(0, 1 - \frac{d(p_{i,h}, \mathcal{O}_t)}{m}\right),
+\end{equation}
+where $m$ is a collision margin and
+\begin{equation}
+    d(p, \mathcal{O}_t) = \min_{o \in \mathcal{O}_t} \|p-o\|_2.
+\end{equation}
+The risk is high when waypoints are close to observed obstacles.
+
+\subsection{Depth-Aware Trajectory Reranking}
+
+The depth-aware reranking score is
+\begin{equation}
+    \hat{s}_i = s_i - \lambda r_{\mathrm{col}}(\tau_i)
+    - \beta r_{\mathrm{unk}}(\tau_i),
+\end{equation}
+where $r_{\mathrm{unk}}$ is an optional unknown-depth penalty. In our final
+experiments, $\beta=0$ and the main effective term is the observed-obstacle
+collision penalty. The selected trajectory is
+\begin{equation}
+    \tau^\star = \arg\max_{\tau_i \in \mathcal{T}_t} \hat{s}_i.
+\end{equation}
+This module preserves the original candidate set and only changes which
+candidate is passed to the controller.
+
+\subsection{Raw-Depth Emergency Recovery}
+
+Depth-to-BEV projection can miss some near-field hazards because of camera
+viewpoint, projection filtering, or unstable local geometry near the robot.
+Therefore, we add a raw-depth emergency trigger. We define a central lower
+region of interest (ROI) in the depth image and compute:
+\begin{equation}
+    \rho_t = \frac{1}{|\Omega|}\sum_{u \in \Omega}
+    \mathbb{I}[D_t(u) < d_{\mathrm{near}}],
+\end{equation}
+and
+\begin{equation}
+    d_{\min,t} = \min_{u \in \Omega} D_t(u),
+\end{equation}
+where $\Omega$ is the ROI. Emergency mode is triggered when
+\begin{equation}
+    \rho_t > \rho_{\min}
+    \quad \mathrm{and} \quad
+    d_{\min,t} < d_{\mathrm{ctrl}}.
+\end{equation}
+
+When triggered, the controller executes a short recovery command:
+\begin{equation}
+    v = v_{\mathrm{back}} < 0, \quad
+    \omega = \sigma \omega_{\mathrm{turn}},
+\end{equation}
+for a fixed number of control steps. The turn direction $\sigma$ is chosen from
+the side of the depth image with more free space. If the left and right sides
+are ambiguous, we use the lateral sign of the point-goal vector as a fallback.
+
+\begin{algorithm}[t]
+\caption{Training-free safety layer}
+\label{alg:safety_layer}
+\begin{algorithmic}[1]
+\STATE Receive RGB-D observation $I_t, D_t$, goal $g_t$
+\STATE Query NavDP for candidates $\{\tau_i, s_i\}_{i=1}^K$
+\STATE Project $D_t$ into local BEV obstacle points $\mathcal{O}_t$
+\FOR{each candidate $\tau_i$}
+    \STATE Compute $r_{\mathrm{col}}(\tau_i)$
+    \STATE Compute $\hat{s}_i = s_i - \lambda r_{\mathrm{col}}(\tau_i)$
+\ENDFOR
+\STATE Select $\tau^\star = \arg\max_i \hat{s}_i$
+\STATE Compute raw-depth emergency statistics $\rho_t, d_{\min,t}$
+\IF{emergency condition is active}
+    \STATE Execute backward-turn recovery command
+\ELSE
+    \STATE Track $\tau^\star$ with the MPC controller
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experiments}
+
+\subsection{Experimental Setup}
+
+We evaluate in the NavDP Isaac Sim benchmark using cluttered-hard point-goal
+navigation. The benchmark runs the navigation model as an HTTP server and
+performs closed-loop execution in Isaac Sim and Isaac Lab~\cite{isaacsim,
+isaaclab}. We use a wheeled robot with a front-high RGB-D camera. Each episode
+provides a start pose and a point-goal target. The metric includes success rate
+(SR) and success weighted by path length (SPL).
+
+We compare three methods:
+\begin{itemize}
+    \item \textbf{NavDP}: the original baseline using the learned trajectory
+    selection.
+    \item \textbf{V1 Depth Rerank}: NavDP with depth-aware candidate reranking.
+    \item \textbf{V1-E-Control}: V1 plus raw-depth emergency recovery.
+\end{itemize}
+
+The final setting uses $\lambda=2.0$, collision margin $m=0.50$ m, and
+$\beta=0$. The emergency trigger uses a near-depth threshold of 0.80 m, a
+control trigger depth of 0.45 m, backward linear velocity $-0.15$ m/s, angular
+velocity $0.80$ rad/s, and a 12-step recovery horizon.
+
+We run 10 cluttered-hard scenes with 20 episodes per scene. One episode
+(\texttt{hard\_5}, episode 0) is marked invalid by the diagnostic metrics due to
+an abnormal planning/evaluation condition. We therefore report the main result
+on 199 valid episodes.
+
+\subsection{Main Results}
+
+Table~\ref{tab:main} shows the aggregate performance. Depth-only reranking
+already improves SR from 85.93\% to 89.45\%. Adding emergency recovery further
+improves SR to 96.98\% and SPL to 94.53\%. The average number of control steps
+increases because the robot sometimes performs recovery motions, but the
+increase is moderate relative to the success improvement.
+
+\begin{table}[t]
+\caption{Aggregate results on cluttered-hard point-goal navigation. The table
+uses 199 valid episodes.}
+\label{tab:main}
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Method & Episodes & Success & SR (\%) & SPL (\%) \\
+\midrule
+NavDP & 199 & 171 & 85.93 & 83.65 \\
+V1 Depth Rerank & 199 & 178 & 89.45 & 87.04 \\
+V1-E-Control & 199 & 193 & 96.98 & 94.53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Per-scene success counts. For \texttt{hard\_5}, the denominator is 19
+because one episode is invalid.}
+\label{tab:scene}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Scene & NavDP & V1 & V1-E \\
+\midrule
+\texttt{hard\_0} & 17/20 & 17/20 & 19/20 \\
+\texttt{hard\_1} & 18/20 & 19/20 & 18/20 \\
+\texttt{hard\_2} & 16/20 & 15/20 & 20/20 \\
+\texttt{hard\_3} & 18/20 & 19/20 & 19/20 \\
+\texttt{hard\_4} & 20/20 & 20/20 & 20/20 \\
+\texttt{hard\_5} & 14/19 & 15/19 & 19/19 \\
+\texttt{hard\_6} & 17/20 & 18/20 & 20/20 \\
+\texttt{hard\_7} & 15/20 & 17/20 & 20/20 \\
+\texttt{hard\_8} & 18/20 & 18/20 & 20/20 \\
+\texttt{hard\_9} & 18/20 & 20/20 & 18/20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ablation and Behavior Analysis}
+
+The comparison between NavDP and V1 isolates the effect of depth-aware reranking.
+The improvement is consistent but modest: V1 rescues several unsafe selections
+while still depending on the diversity of the original candidate set. In some
+near-field cases, however, all candidate trajectories can remain too forward or
+too similar, making reranking insufficient.
+
+The comparison between V1 and V1-E shows the value of explicit recovery. V1-E
+rescues many episodes where the robot initially faces a close obstacle and the
+baseline quickly collides or gets stuck. Across all valid episodes, V1-E
+triggers emergency recovery in 61 episodes, with 1990 total emergency-control
+steps. This suggests that a small amount of local recovery can substantially
+improve closed-loop robustness.
+
+\subsection{Failure Cases}
+
+The method still has important limitations. In \texttt{hard\_1} episode 16,
+V1 succeeds while V1-E fails, but the emergency controller is not activated. The
+video shows both methods contacting a left-side obstacle near the end; V1
+eventually escapes while V1-E is judged as failed. We attribute this case to
+closed-loop execution stochasticity and contact dynamics rather than the
+emergency behavior itself.
+
+In \texttt{hard\_9} episode 15, the goal lies behind a nearby obstacle. V1 moves
+directly into the obstacle but is counted as successful because the final
+point-goal distance becomes small. V1-E detects the obstacle and repeatedly
+backs up, but the candidate trajectories generated by the base policy continue
+to point toward the obstacle. Without global replanning or more diverse
+candidate generation, the robot cannot find a feasible bypass route. This case
+highlights that our method is a local safety enhancement, not a complete
+planner.
+
+\section{Discussion}
+
+The results support two claims. First, local depth geometry is useful for
+selecting safer candidates from a diffusion navigation policy. Second, short
+emergency recovery is an effective complement when the candidate set does not
+provide an immediately safe forward trajectory. These claims are narrower than
+full visual-language navigation or global path planning, but they are practical:
+the method is training-free, lightweight, and compatible with an existing
+navigation server.
+
+The current evaluation is still limited. It uses cluttered-hard point-goal
+scenes only, and the proposed method has not yet been tested on realistic
+InternScenes home/commercial assets or on a physical robot. The method also
+relies on hand-tuned thresholds. Future work should evaluate cross-scene
+generalization, add collision-rate metrics, and combine local recovery with
+global path guidance.
+
+\section{Conclusion}
+
+We presented a training-free safety layer for NavDP that combines depth-aware
+trajectory reranking with raw-depth emergency recovery. The method improves
+closed-loop point-goal navigation performance in cluttered Isaac Sim scenes
+without retraining the base policy. On 199 valid cluttered-hard episodes, it
+raises success rate from 85.93\% to 96.98\% and SPL from 83.65\% to 94.53\%.
+The analysis shows that the method is most effective for near-field frontal
+obstacle failures, while goal-behind-obstacle cases remain challenging without
+global replanning or more diverse candidate generation.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

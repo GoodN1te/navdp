@@ -5,6 +5,33 @@ __pycache__
 *.pt
 *.mp4
 *.jpg
+frame_test.png
+*.log
+*.aux
+*.bbl
+*.blg
 assets/scenes/Materials/*
 assets/scenes/SkyTexture/*
 assets/scenes/embodiedscan/*
+
+# Local runtime artifacts and large data restored outside Git.
+custom/
+checkpoint/
+wheels/
+data2vla/
+test_eval/logs/
+start.txt
+
+# Large local scene assets; keep small start/goal pair files versionable.
+assets/scenes/cluttered_easy/*/*.usd
+assets/scenes/cluttered_easy/*/frame_test.png
+assets/scenes/cluttered_hard/*/*.usd
+assets/scenes/cluttered_hard/*/frame_test.png
+assets/scenes/internscenes_commercial/Materials
+assets/scenes/internscenes_commercial/models
+assets/scenes/internscenes_commercial/scenes_commercial
+assets/scenes/internscenes_home/layout.tar.gz
+assets/scenes/internscenes_home/models
+assets/scenes/internscenes_home/object.tar.gz
+assets/scenes/internscenes_home/scenes_home
+assets/scenes/internscenes_home/scenes_home.tar.gz

@@ -15,6 +15,7 @@ class PlanningInput:
     current_depth: Optional[np.ndarray] = None
     camera_pos: Optional[np.ndarray] = None
     camera_rot: Optional[np.ndarray] = None
+    input_seq: int = 0
 
 @dataclass
 class PlanningOutput:
@@ -22,6 +23,34 @@ class PlanningOutput:
     all_trajectories_world: Optional[List[np.ndarray]] = None
     all_values_camera: Optional[np.ndarray] = None
     sub_pointgoal_pd: Optional[np.ndarray] = None
+    rerank_selected_indices: Optional[np.ndarray] = None
+    rerank_critic_indices: Optional[np.ndarray] = None
+    rerank_proposal_indices: Optional[np.ndarray] = None
+    rerank_collision_risks: Optional[np.ndarray] = None
+    rerank_unknown_risks: Optional[np.ndarray] = None
+    rerank_progress_scores: Optional[np.ndarray] = None
+    rerank_path_scores: Optional[np.ndarray] = None
+    rerank_smoothness_risks: Optional[np.ndarray] = None
+    rerank_scores: Optional[np.ndarray] = None
+    rerank_switched_from_critic: Optional[np.ndarray] = None
+    rerank_safe_candidate_counts: Optional[np.ndarray] = None
+    rerank_emergency_flags: Optional[np.ndarray] = None
+    rerank_emergency_near_fractions: Optional[np.ndarray] = None
+    rerank_emergency_min_depths: Optional[np.ndarray] = None
+    rerank_emergency_forward_risks: Optional[np.ndarray] = None
+    rerank_emergency_lateral_scores: Optional[np.ndarray] = None
+    rerank_candidate_collision_min: Optional[np.ndarray] = None
+    rerank_candidate_collision_mean: Optional[np.ndarray] = None
+    rerank_candidate_collision_std: Optional[np.ndarray] = None
+    rerank_critic_collision: Optional[np.ndarray] = None
+    rerank_critic_unknown: Optional[np.ndarray] = None
+    rerank_safe_candidate_ratios: Optional[np.ndarray] = None
+    rerank_candidate_lateral_diversity: Optional[np.ndarray] = None
+    rerank_candidate_heading_diversity: Optional[np.ndarray] = None
+    rerank_candidate_endpoint_spread: Optional[np.ndarray] = None
+    planning_time: float = 0.0
+    plan_id: int = 0
+    source_input_seq: int = -1
     is_planning: bool = False
     planning_error: Optional[str] = None
 

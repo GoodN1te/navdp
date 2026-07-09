@@ -101,7 +101,7 @@ Aggregate:
 Per-scene and pairwise rescue/hurt source:
 
 ```text
-test_md/review_experiment_diagnostics.md
+test_md/formal_hard10_e20_compare.md
 ```
 
 Do not use the older 50-episode table as the main paper result unless explicitly reverting to the e5 setting.
@@ -270,8 +270,8 @@ Maintain these:
 | `test_md/ACTIVE_STATUS.md` | Current truth; update this when state changes |
 | `test_md/CURRENT_RUN_COMMANDS.md` | Current runnable commands and environment |
 | `test_md/EXPERIMENT_LOG.md` | Detailed append-only experiment history |
-| `test_md/review_experiment_diagnostics.md` | Formal e20 main result diagnostics |
-| `test_md/review_comments_experiment_response.md` | Reviewer-concern response plan |
+| `test_md/formal_hard10_e20_compare.md` | Formal e20 main result diagnostics |
+| `test_md/PAPER_STORY_AND_TABLES.md` | Paper story, table selection, and caveats |
 | `paper/main.tex` | Current LaTeX paper draft |
 | `paper/README.md` | Paper folder summary and build command |
 

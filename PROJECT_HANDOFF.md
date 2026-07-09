@@ -68,7 +68,8 @@ Aggregate current result:
 Source files:
 
 ```text
-test_md/review_experiment_diagnostics.md
+test_md/formal_hard10_e20_compare.md
+test_md/PAPER_STORY_AND_TABLES.md
 paper/main.tex
 paper/README.md
 ```
@@ -119,11 +120,10 @@ Use these as maintained references:
 ```text
 test_md/ACTIVE_STATUS.md
 test_md/CURRENT_RUN_COMMANDS.md
-test_md/review_experiment_diagnostics.md
+test_md/formal_hard10_e20_compare.md
 test_md/review_baselines_review_baselines_e10.md
 test_md/review_sensitivity_review_sensitivity_e5.md
 test_md/candidate_set_diagnostics_candidate_diag_e5.md
-test_md/review_comments_experiment_response.md
 test_md/PAPER_STORY_AND_TABLES.md
 test_md/EXPERIMENT_LOG.md
 ```
@@ -137,7 +137,6 @@ Maintenance roles:
 | `test_md/CURRENT_RUN_COMMANDS.md` | Runnable command reference. | Only update when commands, environment setup, defaults, or output paths change. Do not add result interpretation. |
 | `test_md/EXPERIMENT_LOG.md` | Append-only experiment history. | Append detailed run notes, commands, implementation changes, validation, and full interpretation after each new experiment. |
 | `test_md/PAPER_STORY_AND_TABLES.md` | Paper-planning workspace. | Put candidate paper tables, claim wording, and narrative decisions here. It may duplicate selected results only when useful for writing. |
-| `test_md/review_comments_experiment_response.md` | Reviewer-concern response checklist. | Keep concise status and response logic. Link to reports instead of copying full tables unless necessary. |
 | Auto-generated reports | Raw analysis outputs. | Treat as detailed sources. Do not manually rewrite unless regenerating through the analysis scripts is impossible. |
 
 Writing rules:
